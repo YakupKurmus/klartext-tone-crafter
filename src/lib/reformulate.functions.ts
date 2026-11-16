@@ -19,7 +19,7 @@ export const reformulate = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ variants: Variant[] } | { error: string }> => {
     const { createOpenAI } = await import("@ai-sdk/openai");
     const { streamText } = await import("ai");
-    const key = process.env.LOVABLE_API_KEY;
+    const key = process.env['LOVABLE_API_KEY'];
     if (!key) return { error: "KI ist nicht konfiguriert." };
     const openai = createOpenAI({
       baseURL: "https://ai.gateway.lovable.dev/v1",

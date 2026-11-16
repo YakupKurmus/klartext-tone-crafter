@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Copy, Loader2, Mail, MessageCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { Check, Copy, Loader2, Mic, MicOff, Mail, MessageCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -77,6 +77,27 @@ function CopyBtn({ id, text, label, copied, copy, solid, icon }: { id: string; t
 const field = "w-full rounded-full border border-input bg-card px-4 min-h-11 text-base sm:text-sm outline-none focus:ring-2 focus:ring-ring/40";
 const lbl = "mb-1.5 block text-xs font-medium text-muted-foreground";
 
+function useDictation(onText: (t: string) => void) {
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<any>(null);
+  const toggle = () => {
+    if (listening) { recRef.current?.stop(); return; }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) { toast.error("Diktieren wird von diesem Browser nicht unterstützt. Tipp: Chrome, Edge oder Safari nutzen."); return; }
+    const rec = new SR();
+    rec.lang = "de-DE"; rec.continuous = true; rec.interimResults = false;
+    rec.onresult = (e: any) => {
+      let t = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript;
+      if (t) onText(t.trim());
+    };
+    rec.onerror = (e: any) => { if (e.error === "not-allowed") toast.error("Bitte Mikrofonzugriff erlauben."); };
+    rec.onend = () => setListening(false);
+    recRef.current = rec; rec.start(); setListening(true);
+  };
+  return { listening, toggle };
+}
+
 function Index() {
   const [mode, setMode] = useState<Mode>("email");
   const [email, setEmail] = useState("");
@@ -94,6 +115,7 @@ function Index() {
   const { copied, copy } = useCopy();
   const run = useServerFn(reformulate);
   const isEmail = mode === "email";
+  const dict = useDictation((t) => setText((p) => (p && !p.endsWith(" ") && !p.endsWith("\n") ? p + " " : p) + t));
 
   const switchMode = (m: Mode) => {
     setMode(m);
@@ -177,7 +199,14 @@ function Index() {
             <textarea id="text" value={text} onChange={(e) => setText(e.target.value.slice(0, 5000))} rows={isEmail ? 6 : 8}
               placeholder={isEmail ? "z. B. Termin nächste Woche verschieben, Unterlagen nachreichen…" : "Schreib einfach drauflos – die KI formuliert es schön."}
               className="w-full resize-y rounded-2xl border border-input bg-card p-4 text-base outline-none focus:ring-2 focus:ring-ring/40 sm:text-sm" />
-            <p className="mt-1 text-right text-xs text-muted-foreground">{text.length} / 5000 Zeichen</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <button type="button" onClick={dict.toggle} aria-pressed={dict.listening}
+                className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors", dict.listening ? "animate-pulse border-destructive bg-destructive text-destructive-foreground" : "border-border bg-card hover:bg-muted")}>
+                {dict.listening ? <MicOff className="size-4" /> : <Mic className="size-4" />}
+                {dict.listening ? "Diktat beenden" : "Diktieren"}
+              </button>
+              <p className="text-xs text-muted-foreground">{text.length} / 5000 Zeichen</p>
+            </div>
           </div>
           <div>
             <span className={lbl}>Tonalität</span>
